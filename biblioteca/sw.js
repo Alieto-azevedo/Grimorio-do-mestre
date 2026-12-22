@@ -1,7 +1,7 @@
 // Guarda o app e os dados no aparelho. Aumente VERSAO ao publicar mudanças no app; DADOS só quando a pasta data mudar.
 // Usa IndexedDB, e não a Cache Storage, porque o Grimório fica no mesmo endereço e limpa os caches que não são dele.
-const VERSAO='app-1',DADOS='dados-1';
-const APP=['index.html','css/app.css','js/app.js','js/core.js','js/lib.js','js/ficha.js','js/rules.js','manifest.webmanifest','icons/icone-192.png','icons/icone-512.png',...['alegreya-latin-500','alegreya-latin-700','alegreya-latin-800','alegreya-sans-latin-400','alegreya-sans-latin-500','alegreya-sans-latin-700'].map(f=>`fonts/${f}-normal.woff2`),'fonts/alegreya-sans-latin-400-italic.woff2'];
+const VERSAO='app-2',DADOS='dados-1';
+const APP=['index.html','config.js','css/app.css','js/app.js','js/core.js','js/lib.js','js/ficha.js','js/rules.js','manifest.webmanifest','icons/icone-192.png','icons/icone-512.png',...['alegreya-latin-500','alegreya-latin-700','alegreya-latin-800','alegreya-sans-latin-400','alegreya-sans-latin-500','alegreya-sans-latin-700'].map(f=>`fonts/${f}-normal.woff2`),'fonts/alegreya-sans-latin-400-italic.woff2'];
 const BASE=['index','classes','races','feats','spells','traits','gear'].map(n=>`data/${n}.json`);
 const RAIZ=new URL('./',self.location).pathname;
 let bd;const abre=()=>bd??=new Promise((ok,no)=>{const r=indexedDB.open('biblioteca-pathfinder',1);r.onupgradeneeded=()=>r.result.createObjectStore('arq');r.onsuccess=()=>{r.result.onclose=()=>bd=null;ok(r.result)};r.onerror=()=>{bd=null;no(r.error)}});

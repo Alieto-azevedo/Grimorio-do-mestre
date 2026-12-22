@@ -17,15 +17,38 @@ export async function pagina(k){const r=D.pag.get(k);if(!r)return null;const b=a
 
 // ---- armazenamento ----
 export const ls={get(k,d){try{return JSON.parse(localStorage.getItem('fpf.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('fpf.'+k,JSON.stringify(v));return true}catch{return false}}};
-export const chars=ls.get('chars',{});let col=null;const espera={};export const sinc={estado:'local',ouvintes:new Set()};
-const avisa=()=>sinc.ouvintes.forEach(f=>f());
-const envia=c=>col?.doc(c.id).set({upd:c.upd,nome:c.nome||'',j:JSON.stringify(c)}).then(()=>{if(!c.nuvem){c.nuvem=1;ls.set('chars',chars)}}).catch(()=>{sinc.estado='erro';avisa()});
-export function salvar(c){c.upd=Date.now();chars[c.id]=c;if(!ls.set('chars',chars)&&!col)aviso('Não consegui salvar neste navegador. Exporte a ficha antes de fechar.');clearTimeout(espera[c.id]);if(col)espera[c.id]=setTimeout(()=>envia(c),700)}
-export function apagar(id){clearTimeout(espera[id]);delete chars[id];ls.set('chars',chars);col?.doc(id).delete().catch(()=>{})}
-export async function ligarNuvem(){try{if(!window.claude?.use)return;const [db,u]=await Promise.all([claude.use('db'),claude.use('user')]);const id=u&&await u.id();if(!db||!id)return;col=db.collection('data/users/'+id);
- col.onSnapshot(s=>{const vivos=new Set();for(const d of s.docs){const v=d.data();vivos.add(d.id);const a=chars[d.id];if(!a||v.upd>(a.upd||0)){try{const n=JSON.parse(v.j);n.nuvem=1;if(a){for(const k in a)delete a[k];Object.assign(a,n);document.dispatchEvent(new CustomEvent('ficha-mudou'))}else chars[d.id]=n}catch{}}else if(v.upd<a.upd)envia(a)}
-  if(!s.metadata?.fromCache)for(const k in chars)if(!vivos.has(k)){if(chars[k].nuvem)delete chars[k];else envia(chars[k])}
-  ls.set('chars',chars);sinc.estado='nuvem';avisa()},()=>{sinc.estado='erro';avisa()})}catch{}}
+export const chars=ls.get('chars',{});let col=null;const espera={};
+// estado: local | conectando | nuvem | erro. tipo: conta (Firebase do Grimório) | claude (artefato)
+export const sinc={estado:'local',tipo:null,email:'',ouvintes:new Set()};
+const avisa=()=>sinc.ouvintes.forEach(f=>f());const muda=(e)=>{sinc.estado=e;avisa()};
+const lapides=ls.get('apagadas',{});
+// segunda cópia no aparelho, caso o navegador perca o localStorage
+let bdF;const abreBD=()=>bdF??=new Promise((ok,no)=>{const r=indexedDB.open('biblioteca-fichas',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const espelha=()=>abreBD().then(d=>{d.transaction('kv','readwrite').objectStore('kv').put(JSON.stringify(chars),'chars')}).catch(()=>{});
+const persiste=()=>{const ok=ls.set('chars',chars);espelha();return ok};
+export async function recuperar(){try{const d=await abreBD();const t=await new Promise((ok,no)=>{const q=d.transaction('kv').objectStore('kv').get('chars');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});let n=0;for(const[k,c]of Object.entries(JSON.parse(t||'{}')))if(!lapides[k]&&(!chars[k]||(c.upd||0)>(chars[k].upd||0))){junta(k,c);n++}if(n){ls.set('chars',chars);avisa()}}catch{}if(Object.keys(chars).length)espelha()}
+function junta(id,n){const a=chars[id];if(a){for(const k in a)delete a[k];Object.assign(a,n);document.dispatchEvent(new CustomEvent('ficha-mudou'))}else chars[id]=n}
+const envia=c=>{clearTimeout(espera[c.id]);delete espera[c.id];if(!col)return;const u=c.upd||1,{nuvem,...x}=c;return col.doc(c.id).set({upd:u,nome:c.nome||'',j:JSON.stringify({...x,upd:u})}).then(()=>{c.nuvem=u;persiste();if(sinc.estado==='erro')sinc.estado='nuvem';avisa()}).catch(e=>{console.error(e);muda('erro')})};
+export function salvar(c){c.upd=Date.now();chars[c.id]=c;delete lapides[c.id];if(!persiste()&&!col)aviso('Não consegui salvar neste navegador. Exporte a ficha antes de fechar.');navigator.storage?.persist?.().catch?.(()=>{});clearTimeout(espera[c.id]);if(col)espera[c.id]=setTimeout(()=>envia(c),700)}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')for(const id in espera)chars[id]&&envia(chars[id])});
+const enterra=(id,t)=>col?.doc(id).set({upd:t,nome:'',apagada:true}).catch(()=>{});
+export function apagar(id){clearTimeout(espera[id]);delete espera[id];delete chars[id];lapides[id]=Date.now();ls.set('apagadas',lapides);persiste();enterra(id,lapides[id])}
+// Uma ficha só some daqui se outro aparelho a apagou de propósito. Faltar na nuvem faz enviar, nunca apagar.
+function observa(){const minha=col;return col.onSnapshot(s=>{if(col!==minha)return;const la=new Set();for(const d of s.docs){const v=d.data();la.add(d.id);const a=chars[d.id];
+   if(v.apagada){if(a&&v.upd>=(a.upd||0))delete chars[d.id];else if(a&&!s.metadata?.fromCache)envia(a);continue}
+   if(lapides[d.id]>=v.upd){enterra(d.id,lapides[d.id]);continue}
+   if(!a||v.upd>(a.upd||0)){try{const n=JSON.parse(v.j);n.nuvem=n.upd=v.upd;junta(d.id,n)}catch(e){console.error(e)}}else if(v.upd<a.upd){if(!espera[d.id]&&!s.metadata?.fromCache)envia(a)}else a.nuvem=v.upd}
+  if(!s.metadata?.fromCache){for(const k in chars)if(!la.has(k))envia(chars[k]);sinc.estado='nuvem'}
+  persiste();avisa()},e=>{console.error(e);muda('erro')})}
+// artefato do Claude
+export async function ligarClaude(){for(let i=0;i<40&&!window.claude?.use;i++)await new Promise(r=>setTimeout(r,250));if(!window.claude?.use)return;sinc.tipo='claude';muda('conectando');try{const [db,u]=await Promise.all([claude.use('db'),claude.use('user')]);const id=u&&await u.id();if(!db||!id)return muda('erro');col=db.collection('data/users/'+id);observa()}catch(e){console.error(e);muda('erro')}}
+// conta do Grimório (Firebase)
+let fb=null,para=null;
+async function carregaFB(){if(fb)return fb;const B='https://www.gstatic.com/firebasejs/10.14.1/';const [X,A,F]=await Promise.all(['app','auth','firestore'].map(n=>import(B+`firebase-${n}.js`)));const app=X.initializeApp(window.FIREBASE_CONFIG);const auth=A.getAuth(app);await A.setPersistence(auth,A.browserLocalPersistence);let db;try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch{db=F.getFirestore(app)}return fb={A,F,auth,db}}
+let ligando=null;
+export function ligarConta(){if(!window.FIREBASE_CONFIG)return Promise.resolve();sinc.tipo='conta';return ligando??=(async()=>{muda('conectando');const {A,F,auth,db}=await carregaFB();await new Promise(ok=>A.onAuthStateChanged(auth,u=>{para?.();para=null;col=null;sinc.email=u?.email||'';if(u){const c=F.collection(db,'usuarios',u.uid,'fichas');col={doc:id=>{const r=F.doc(c,id);return{set:b=>F.setDoc(r,b)}},onSnapshot:(n,e)=>F.onSnapshot(c,{includeMetadataChanges:true},n,e)};muda('conectando');para=observa()}else muda('local');ok()}))})().catch(e=>{console.error(e);ligando=null;muda('erro');throw e})}
+addEventListener('online',()=>{if(sinc.tipo==='conta'&&!ligando)ligarConta().catch(()=>{})});
+export const conta={async entrar(e,s){await ligarConta();await fb.A.signInWithEmailAndPassword(fb.auth,e,s)},async criar(e,s){await ligarConta();await fb.A.createUserWithEmailAndPassword(fb.auth,e,s)},async senha(e){await ligarConta();await fb.A.sendPasswordResetEmail(fb.auth,e)},async sair(){for(const id in espera)await envia(chars[id]);await fb.A.signOut(fb.auth)}};
 
 // ---- camadas ----
 const camadas=[];let hist=0;const raiz=()=>$('#camadas');

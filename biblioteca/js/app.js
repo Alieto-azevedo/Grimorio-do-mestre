@@ -1,4 +1,4 @@
-import {h,ic,$,ls,iniciarIndice,iniciarRegras,D,ligarNuvem,rolarLivre,rolar,historico,aviso,sinc} from './core.js';
+import {h,ic,$,ls,iniciarIndice,iniciarRegras,D,ligarClaude,ligarConta,recuperar,rolarLivre,rolar,historico,aviso,sinc} from './core.js';
 import {CATS,abrirCat,abrirPagina,buscar,linha,favs,recentes,rot,falhou} from './lib.js';
 import {telaLista} from './ficha.js';
 const main=$('#main');const nav=$('#nav');let aba=ls.get('aba','lib');
@@ -27,5 +27,5 @@ function offline(){if(!podeOff)return null;const TUDO='Tudo baixado: a bibliotec
 function dados(){const ex=h('input',{id:'expr',placeholder:'Ex.: 2d6+4','aria-label':'Expressão de dados',onkeydown:e=>e.key==='Enter'&&vaiR()});const hist=h('div.lista');const pinta=()=>hist.replaceChildren(...(historico.length?historico.map(x=>h('div.item',null,h('span.item-t',null,h('b',null,x.n),h('small',null,x.d)),h('span.valor',null,x.t))):[h('p.vazio',null,'As rolagens da ficha e daqui aparecem nesta lista.')]));const vaiR=()=>{if(!/d?\d/.test(ex.value))return;rolarLivre(ex.value);pinta()};
  main.replaceChildren(h('header.topo',null,h('h1',null,'Dados')),h('div.miolo',null,h('div.dados',null,[4,6,8,10,12,20,100].map(n=>h('button',{onclick:()=>{rolarLivre('1d'+n);pinta()}},'d'+n))),h('div.linha',null,ex,h('button.bt.forte',{onclick:vaiR},'Rolar')),h('section.sec',null,h('h2',null,'Últimas rolagens'),hist)));pinta()}
 $('#aviso').addEventListener('click',e=>{if(!e.target.closest('button'))e.currentTarget.className=''});
-const inicio=()=>{vai(aba);iniciarIndice().then(()=>{if(aba==='lib'&&!$('#busca')?.value)vai('lib')},e=>{console.error(e);main.replaceChildren(falhou(inicio))})};inicio();ligarNuvem();
+const inicio=()=>{vai(aba);iniciarIndice().then(()=>{if(aba==='lib'&&!$('#busca')?.value)vai('lib')},e=>{console.error(e);main.replaceChildren(falhou(inicio))})};inicio();recuperar().then(()=>window.top===window&&!window.claude?.use?ligarConta().catch(()=>{}):ligarClaude());
 if(podeOff)navigator.serviceWorker.register('sw.js').catch(()=>{});
