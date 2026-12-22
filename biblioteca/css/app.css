@@ -83,3 +83,4 @@ table.conta{width:100%;border-collapse:collapse;color:var(--ink);font-size:17px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .pg.k-class .tableWrap td:nth-child(6),.pg.k-pclass .tableWrap td:nth-child(6){min-width:170px}
 .guarda{background:var(--painel);border-radius:12px;padding:14px 16px;margin-top:22px;border:2px solid var(--latao)}.guarda.ok{border-color:transparent}.guarda h2{font-size:21px}.guarda p{margin:6px 0}
+.pet-cab{display:flex;align-items:center;gap:12px;margin-bottom:12px}.pet-cab h2{font-size:28px;font-weight:800}.pet-cab small{color:var(--sub);font-size:15px}.chips:empty{display:none}.chips+.pet-cab{margin-top:14px}.pre-linha{white-space:pre-line;margin:0}

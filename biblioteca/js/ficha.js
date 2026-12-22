@@ -2,6 +2,7 @@
 import {h,ic,norm,D,ls,chars,salvar,apagar,sinc,conta,abrir,fechar,barra,folha,confirmar,aviso,rolar,rolarDano,iniciarRegras,$} from './core.js';
 import * as K from './rules.js';
 import {abrirPagina,rot,SLOT,ESCOLA,listao,preco,falhou,extras,CATS,abrirCat} from './lib.js';
+import {telaPet} from './pet.js';
 const {ATR,ATRN,ATRS,PER,sg}=K;
 const cap=s=>(s||'').replace(/(^|[\s(-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -58,11 +59,11 @@ export async function abrirFicha(id,aba='jogar'){const c=chars[id];if(!c)return;
  const inicia=async()=>{try{await iniciarRegras();pinta(true)}catch(e){console.error(e);corpo.replaceChildren(falhou(inicia))}};
  const grava=()=>{salvar(c);pinta()};let J=c.jogo;const refaz=()=>{if(D.classe)pinta()};document.addEventListener('ficha-mudou',refaz);
  function pinta(topo){J=c.jogo;R=K.calcular(c,D);tit.textContent=c.nome||'Sem nome';sub.textContent=resumo(c);
-  const T=[['jogar','Jogar'],['criar','Construir'],...(R.conj.length?[['magias','Magias']]:[]),['itens','Itens'],['notas','Notas']];if(!T.some(t=>t[0]===aba))aba='jogar';
+  const T=[['jogar','Jogar'],['criar','Construir'],...(R.conj.length?[['magias','Magias']]:[]),['itens','Itens'],['pet','Pet'],['notas','Notas']];if(!T.some(t=>t[0]===aba))aba='jogar';
   abas.replaceChildren(...T.map(([k,n])=>h('button',{role:'tab','aria-selected':String(k===aba),onclick:()=>{aba=k;pinta(true)}},n)));
-  const y=tela.scrollTop,f=document.activeElement?.id;corpo.replaceChildren(...{jogar,criar,magias,itens,notas}[aba]().filter(Boolean));tela.scrollTop=topo?0:y;if(f&&tela.contains(document.getElementById(f)))document.getElementById(f).focus({preventScroll:true})}
+  const y=tela.scrollTop,f=document.activeElement?.id;corpo.replaceChildren(...{jogar,criar,magias,itens,notas,pet:()=>telaPet(c,R,{grava,num,campo,sel,sec,escolher})}[aba]().filter(Boolean));tela.scrollTop=topo?0:y;if(f&&tela.contains(document.getElementById(f)))document.getElementById(f).focus({preventScroll:true})}
  function menu(){folha('Opções da ficha',h('div.pilha',null,h('button.bt',{onclick:()=>{fechar();exportar([c])}},'Exportar esta ficha'),h('button.bt',{onclick:()=>{const n=JSON.parse(JSON.stringify(c));n.id=uid();n.nome=(c.nome||'Ficha')+' (cópia)';delete n.nuvem;salvar(n);fechar();aviso('Cópia criada na lista de personagens')}},'Duplicar'),h('button.bt',{onclick:descansar},'Descansar (8 horas)'),h('button.bt.perigo',{onclick:()=>{fechar();confirmar('Apagar ficha',`Apagar “${c.nome||'Sem nome'}”? Isso não pode ser desfeito.`,'Apagar',()=>{apagar(c.id);fechar()})}},'Apagar ficha')))}
- function descansar(){J.rec={};J.slots={};for(const k in c.magias)for(const l in c.magias[k].prep||{})c.magias[k].prep[l].forEach(m=>delete m.u);J.dano=Math.max(0,(J.dano||0)-R.nivel);J.naoletal=0;J.cond=J.cond.filter(x=>x!=='fatigued');if(J.cond.includes('exhausted'))J.cond=J.cond.map(x=>x==='exhausted'?'fatigued':x);fechar();grava();aviso(`Magias e recursos restaurados. Curou ${R.nivel} PV.`)}
+ function descansar(){J.rec={};J.slots={};for(const k in c.magias)for(const l in c.magias[k].prep||{})c.magias[k].prep[l].forEach(m=>delete m.u);J.dano=Math.max(0,(J.dano||0)-R.nivel);(c.pets||[]).forEach(p=>p.dano=Math.max(0,(p.dano||0)-(p.dv||1)));J.naoletal=0;J.cond=J.cond.filter(x=>x!=='fatigued');if(J.cond.includes('exhausted'))J.cond=J.cond.map(x=>x==='exhausted'?'fatigued':x);fechar();grava();aviso(`Magias e recursos restaurados. Curou ${R.nivel} PV.`)}
  const sec=(t,...f)=>h('section.sec',null,h('h2',null,t),...f);
 
  // ================= JOGAR =================
@@ -162,7 +163,7 @@ export async function abrirFicha(id,aba='jogar'){const c=chars[id];if(!c)return;
     h('div.linha',null,h('button.bt.forte',{onclick:()=>{const G=[['eq','Equipamento geral'],['magic-wondrous','Item maravilhoso'],['magic-ring','Anel'],['magic','Outros mágicos'],['tech','Tecnologia']];escolher({titulo:'Itens',multi:true,itens:()=>D.itens.map(i=>({n:cap(i[0]),r:i})),filtros:[{id:'g',nome:'Tipo',op:G,t:(x,v)=>v==='magic'?x.r[1].startsWith('magic')&&!/^magic-(wondrous|ring)/.test(x.r[1]):x.r[1].startsWith(v)},{id:'s',nome:'Espaço',op:Object.entries(SLOT),t:(x,v)=>x.r[4]===v}],linha:x=>({n:x.n,s:[rot(x.r[1].split('/')[0]),SLOT[x.r[4]],x.r[3]?x.r[3]+' lb':''].filter(Boolean).join(' · '),meta:preco(x.r[2]),k:x.r[1]}),ao:x=>{poeItem(x.r);grava()}})}},ic('mais'),'Item do livro'),h('button.bt',{onclick:()=>{const t={n:'Item novo',w:0,q:1,g:0};c.itens.push(t);grava();editaItem(t,c.itens.length-1)}},'Item próprio')),h('p.nota',null,'Itens mágicos de bônus simples (mantos, anéis de proteção, cintos, tiaras, amuletos, braçadeiras) entram na conta sozinhos. Nos outros, use Ajustes manuais.'))]}
  function poeItem(r){const n=cap(r[0]);const e=c.itens.find(t=>t.n===n);if(e)e.q=(e.q||1)+1;else c.itens.push({n,k:r[1],g:r[2],w:r[3],q:1,...(K.itemAuto(n)?{eq:true}:{})})}
  function editaItem(t,i){const n=h('input',{id:'it-n',value:t.n}),q=h('input.num',{id:'it-q',type:'number',value:t.q||1}),w=h('input.num',{id:'it-w',type:'number',step:'0.1',value:t.w||0}),g=h('input.num',{id:'it-g',type:'number',value:t.g||0}),f=h('input',{id:'it-f',type:'checkbox',checked:t.fora});folha('Item',campo('Nome',n),h('div.grade3',null,campo('Quantidade',q),campo('Peso un. (lb)',w),campo('Preço un. (po)',g)),h('label.marca',null,f,'Guardado fora (não conta peso)'),h('div.linha.fim',null,h('button.bt.perigo',{onclick:()=>{c.itens.splice(i,1);fechar();grava()}},'Remover'),h('button.bt.forte',{onclick:()=>{Object.assign(t,{n:n.value,q:Math.max(1,+q.value||1),w:+w.value||0,g:+g.value||0,fora:f.checked});fechar();grava()}},'Salvar')))}
- function notas(){return[sec('Notas',h('textarea',{id:'notas',rows:16,placeholder:'História, aparência, contatos, companheiro animal, pendências…',value:c.notas,oninput:e=>{c.notas=e.target.value;salvar(c)}}))]}
+ function notas(){return[sec('Notas',h('textarea',{id:'notas',rows:16,placeholder:'História, aparência, contatos, pendências…',value:c.notas,oninput:e=>{c.notas=e.target.value;salvar(c)}}))]}
  await inicia()}
 
 // botão "adicionar à ficha" nas páginas da biblioteca
