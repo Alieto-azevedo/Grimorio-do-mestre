@@ -3,6 +3,7 @@ import {h,ic,norm,D,ls,chars,salvar,apagar,sinc,conta,abrir,fechar,barra,folha,c
 import * as K from './rules.js';
 import {abrirPagina,rot,SLOT,ESCOLA,listao,preco,falhou,extras,CATS,abrirCat} from './lib.js';
 import {telaPet} from './pet.js';
+import {retrato,trocarImagem} from './imagem.js';
 const {ATR,ATRN,ATRS,PER,sg}=K;
 const cap=s=>(s||'').replace(/(^|[\s(-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -12,7 +13,7 @@ export const ultimo=()=>chars[ls.get('ultimo','')];
 export async function telaLista(cx){
  const pinta=()=>{const l=Object.values(chars).sort((a,b)=>(b.upd||0)-(a.upd||0));
   cx.replaceChildren(h('header.topo',null,h('h1',null,'Personagens'),h('button.bt.claro',{onclick:nova},ic('mais'),'Nova ficha')),h('div.miolo',null,
-   l.length?h('div.lista',null,l.map(c=>h('button.item.pers',{onclick:()=>abrirFicha(c.id)},h('span.item-t',null,h('b',null,c.nome||'Sem nome'),h('small',null,resumo(c)),sinc.estado==='nuvem'&&c.nuvem!==c.upd?h('small',null,'Enviando para a conta…'):null),h('span.meta',null,c.niveis.length?'nível '+c.niveis.length:'')))):
+   l.length?h('div.lista',null,l.map(c=>h('button.item.pers',{onclick:()=>abrirFicha(c.id)},c.img?retrato(c,'mini-ret'):null,h('span.item-t',null,h('b',null,c.nome||'Sem nome'),h('small',null,resumo(c)),sinc.estado==='nuvem'&&c.nuvem!==c.upd?h('small',null,'Enviando para a conta…'):null),h('span.meta',null,c.niveis.length?'nível '+c.niveis.length:'')))):
     h('div.vazio.grande',null,h('p',null,'Nenhuma ficha ainda. Comece uma do zero ou abra a de exemplo para ver como os cálculos funcionam.'),h('div.linha',null,h('button.bt.forte',{onclick:nova},'Criar personagem'),h('button.bt',{onclick:exemplo},'Abrir exemplo'))),
    h('div.linha.solta',null,h('button.bt',{onclick:importar},'Importar ficha'),l.length?h('button.bt',{onclick:()=>exportar(l)},'Exportar tudo'):null),
    ondeSalva(l)))};
@@ -53,12 +54,12 @@ const POD={alchemist:['discovery'],investigator:['invtalent','discovery'],arcani
 const nomeSp=n=>n.replace(/\s*\((Ex|Su|Sp|Ps)\)/,'');
 
 export async function abrirFicha(id,aba='jogar'){const c=chars[id];if(!c)return;ls.set('ultimo',id);let R;
- const corpo=h('div.miolo.ficha');const tit=h('h1');const sub=h('p.sub');const abas=h('nav.abas',{role:'tablist'});
- const tela=h('section',null,h('header.barra.alta',null,h('button.bt-ic',{'aria-label':'Voltar',onclick:fechar},ic('volta')),h('div.quem',null,tit,sub),h('button.bt-ic',{'aria-label':'Mais opções',onclick:menu},ic('menu'))),abas,corpo);
+ const corpo=h('div.miolo.ficha');const tit=h('h1');const cara=h('button.cara',{'aria-label':'Ilustração do personagem',onclick:()=>trocarImagem(c,c.nome||'Personagem',grava)});const sub=h('p.sub');const abas=h('nav.abas',{role:'tablist'});
+ const tela=h('section',null,h('header.barra.alta',null,h('button.bt-ic',{'aria-label':'Voltar',onclick:fechar},ic('volta')),cara,h('div.quem',null,tit,sub),h('button.bt-ic',{'aria-label':'Mais opções',onclick:menu},ic('menu'))),abas,corpo);
  abrir(tela,{aoFechar:()=>{document.removeEventListener('ficha-mudou',refaz);atualizaLista()}});corpo.append(h('p.vazio',null,'Carregando regras…'));
  const inicia=async()=>{try{await iniciarRegras();pinta(true)}catch(e){console.error(e);corpo.replaceChildren(falhou(inicia))}};
  const grava=()=>{salvar(c);pinta()};let J=c.jogo;const refaz=()=>{if(D.classe)pinta()};document.addEventListener('ficha-mudou',refaz);
- function pinta(topo){J=c.jogo;R=K.calcular(c,D);tit.textContent=c.nome||'Sem nome';sub.textContent=resumo(c);
+ function pinta(topo){J=c.jogo;R=K.calcular(c,D);tit.textContent=c.nome||'Sem nome';sub.textContent=resumo(c);cara.hidden=!c.img;cara.replaceChildren(...(c.img?[retrato(c)]:[]));
   const T=[['jogar','Jogar'],['criar','Construir'],...(R.conj.length?[['magias','Magias']]:[]),['itens','Itens'],['pet','Pet'],['notas','Notas']];if(!T.some(t=>t[0]===aba))aba='jogar';
   abas.replaceChildren(...T.map(([k,n])=>h('button',{role:'tab','aria-selected':String(k===aba),onclick:()=>{aba=k;pinta(true)}},n)));
   const y=tela.scrollTop,f=document.activeElement?.id;corpo.replaceChildren(...{jogar,criar,magias,itens,notas,pet:()=>telaPet(c,R,{grava,num,campo,sel,sec,escolher})}[aba]().filter(Boolean));tela.scrollTop=topo?0:y;if(f&&tela.contains(document.getElementById(f)))document.getElementById(f).focus({preventScroll:true})}
@@ -74,8 +75,8 @@ export async function abrirFicha(id,aba='jogar'){const c=chars[id];if(!c)return;
   const efs=K.EFEITOS.filter(e=>e.talento?c.talentos.some(t=>t.id===e.talento):e.cl?e.cl.some(k=>R.classes.some(x=>x.id===k)):true);const on=k=>J.ef[k]!==undefined&&J.ef[k]!==false;
   const chip=(n,a,f,x)=>h('button.chip',{'aria-pressed':String(!!a),onclick:f},n,x);
   return[
-   h('section.pv',null,h('div.pv-n',null,h('button.pv-b',{onclick:()=>detalhe('Pontos de vida',R.pv.l,mx),'aria-label':`Pontos de vida ${pv} de ${mx}`},h('b',null,pv),h('span',null,'/ '+mx+' PV'+(tm?` + ${tm} temp.`:''))),est&&h('strong.alerta',null,est)),h('div.pv-barra',null,h('i',{style:`width:${Math.max(0,Math.min(100,pv/mx*100))}%`,class:pv<=mx/4?'baixo':pv<=mx/2?'meio':''})),
-    h('div.linha',null,h('button.bt.perigo',{onclick:()=>muda(-1)},'Dano'),h('input.num',{id:'pv-val',type:'number',inputmode:'numeric',placeholder:'0','aria-label':'Quantidade'}),h('button.bt.bom',{onclick:()=>muda(1)},'Cura'),h('button.bt',{onclick:()=>{const i=$('#pv-val',corpo);J.temp=Math.abs(parseInt(i.value)||0);grava()}},'Temp.')),R.tempEf?h('small',null,`Efeitos ativos dão ${R.tempEf} PV temporários: digite e toque em Temp.`):null),
+   h('section.pv',{class:'com-ret'},h('button.ret',{'aria-label':c.img?'Ver ou trocar a ilustração':'Adicionar ilustração',onclick:()=>trocarImagem(c,c.nome||'Personagem',grava)},c.img?retrato(c):h('span',null,ic('mais'),'Ilustração')),h('div.pv-lado',null,h('div.pv-n',null,h('button.pv-b',{onclick:()=>detalhe('Pontos de vida',R.pv.l,mx),'aria-label':`Pontos de vida ${pv} de ${mx}`},h('b',null,pv),h('span',null,'/ '+mx+' PV'+(tm?` + ${tm} temp.`:''))),est&&h('strong.alerta',null,est)),h('div.pv-barra',null,h('i',{style:`width:${Math.max(0,Math.min(100,pv/mx*100))}%`,class:pv<=mx/4?'baixo':pv<=mx/2?'meio':''})),
+    h('div.linha',null,h('button.bt.perigo',{onclick:()=>muda(-1)},'Dano'),h('input.num',{id:'pv-val',type:'number',inputmode:'numeric',placeholder:'0','aria-label':'Quantidade'}),h('button.bt.bom',{onclick:()=>muda(1)},'Cura'),h('button.bt',{onclick:()=>{const i=$('#pv-val',corpo);J.temp=Math.abs(parseInt(i.value)||0);grava()}},'Temp.')),R.tempEf?h('small',null,`Efeitos ativos dão ${R.tempEf} PV temporários: digite e toque em Temp.`):null)),
    h('section.defesa',null,h('button.escudo',{onclick:()=>detalhe('Classe de Armadura',R.ca.l,R.ca.t)},h('span',null,'CA'),h('b',null,R.ca.t)),h('div.grade3',null,stat('Toque',R.toque.t,()=>detalhe('CA de toque',R.toque.l,R.toque.t)),stat('Surpreso',R.surp.t,()=>detalhe('CA surpreendido',R.surp.l,R.surp.t)),stat('DMC',R.dmc.t,()=>detalhe('Defesa contra manobra',R.dmc.l,R.dmc.t)),stat('Inic.',sg(R.init.t),()=>rolar('Iniciativa',R.init.t),'rola'),stat('BMC',sg(R.bmc.t),()=>rolar('Manobra',R.bmc.t),'rola'),stat('Desl.',R.desl.t+' ft',()=>detalhe('Deslocamento',R.desl.l,R.desl.t+' ft',h('p',null,`${Math.round(R.desl.t*.3*10)/10} m por ação de movimento.`+(R.desl.nado?` Natação ${R.desl.nado} ft.`:'')))))),
    h('section.grade3.res',null,[['fort','Fortitude'],['ref','Reflexos'],['will','Vontade']].map(([k,n])=>h('div.stat.rola.par',null,h('button',{onclick:()=>rolar(n,R.res[k].t)},h('span',null,n),h('b',null,sg(R.res[k].t))),h('button.mini',{'aria-label':'Ver cálculo de '+n,onclick:()=>detalhe(n,R.res[k].l,sg(R.res[k].t))},ic('info'))))),
    sec('Ataques',R.ataques.length?h('div.lista',null,R.ataques.map((a,i)=>h('div.ataque',null,h('button.ataque-n',{onclick:()=>detAtaque(a)},h('b',null,cap(a.n)),h('small',null,[`${a.dado}${a.bd?sg(a.bd):''}`,(a.am<20?a.am+'–20':'20')+'/×'+a.mu,a.tp,a.rg,a.prof?'':'sem proficiência'].filter(Boolean).join(' · ')),a.extra&&h('small',null,a.extra)),h('div.linha',null,a.at.map(v=>h('button.bt.rola',{onclick:()=>rolar(cap(a.n),v,a)},sg(v))),h('button.bt.dano',{onclick:()=>rolarDano(cap(a.n),a.dado,a.bd)},'Dano'))))):h('p.nota',null,'Nenhuma arma. Adicione na aba Itens.')),
@@ -100,7 +101,7 @@ export async function abrirFicha(id,aba='jogar'){const c=chars[id];if(!c)return;
  function criar(){const race=R.raca;const gasto=K.pontos(c.abil);const nv=R.nivel;
   const falta=(a,b)=>h('span.saldo',{class:a>b?'mais':a<b?'menos':'ok'},`${a}/${b}`);
   return[
-   sec('Identidade',h('div.grade2',null,campo('Nome',h('input',{id:'c-nome',value:c.nome,onchange:e=>{c.nome=e.target.value;grava()}})),campo('Alinhamento',sel('c-al',c.al,[['','—'],['LG','Leal e Bom'],['NG','Neutro e Bom'],['CG','Caótico e Bom'],['LN','Leal e Neutro'],['N','Neutro'],['CN','Caótico e Neutro'],['LE','Leal e Mau'],['NE','Neutro e Mau'],['CE','Caótico e Mau']],v=>{c.al=v;grava()},'Alinhamento')),campo('Divindade',h('input',{id:'c-fe',value:c.fe,onchange:e=>{c.fe=e.target.value;grava()}})))),
+   sec('Identidade',h('div.linha',null,c.img?h('button.ret',{'aria-label':'Ver ou trocar a ilustração',onclick:()=>trocarImagem(c,c.nome||'Personagem',grava)},retrato(c)):null,h('button.bt',{onclick:()=>trocarImagem(c,c.nome||'Personagem',grava)},c.img?'Trocar ilustração':'Adicionar ilustração')),h('div.grade2',null,campo('Nome',h('input',{id:'c-nome',value:c.nome,onchange:e=>{c.nome=e.target.value;grava()}})),campo('Alinhamento',sel('c-al',c.al,[['','—'],['LG','Leal e Bom'],['NG','Neutro e Bom'],['CG','Caótico e Bom'],['LN','Leal e Neutro'],['N','Neutro'],['CN','Caótico e Neutro'],['LE','Leal e Mau'],['NE','Neutro e Mau'],['CE','Caótico e Mau']],v=>{c.al=v;grava()},'Alinhamento')),campo('Divindade',h('input',{id:'c-fe',value:c.fe,onchange:e=>{c.fe=e.target.value;grava()}})))),
    sec('Raça',h('div.escolha',null,h('button.bt.larga',{onclick:pegaRaca},race?race.n:'Escolher raça'),race&&race.id!=='custom'&&h('button.bt-ic',{'aria-label':'Ler sobre a raça',onclick:()=>abrirPagina('race/'+race.id)},ic('info'))),
     race?.flex?campo('+2 em qual atributo',sel('c-flex',c.raca.flex,[['','Escolha'],...ATR.map(a=>[a,ATRN[a]])],v=>{c.raca.flex=v;grava()},'Bônus racial')):null,
     c.raca.id==='custom'?racaPropria():race?h('p.nota',null,[Object.entries(race.m).map(([a,v])=>sg(v)+' '+ATRN[a]).join(', '),K.TAM[race.size].n,race.sp+' ft'].filter(Boolean).join(' · ')):null),

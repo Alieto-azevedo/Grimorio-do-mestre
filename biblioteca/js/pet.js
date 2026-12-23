@@ -3,6 +3,7 @@
 import {h,ic,D,fechar,folha,confirmar,aviso,rolar,rolarDano,pagina,$} from './core.js';
 import * as K from './rules.js';
 import {abrirPagina} from './lib.js';
+import {retrato,trocarImagem} from './imagem.js';
 const {ATR,ATRN,ATRS,sg}=K;const uid=()=>Math.random().toString(36).slice(2,9);
 export const TIPOS=[['companheiro','Companheiro animal'],['familiar','Familiar'],['eidolon','Eidolon'],['montaria','Montaria'],['outro','Outra criatura']];
 const TAMP={Fine:['Mínimo',8,-8],Diminutive:['Diminuto',4,-4],Tiny:['Miúdo',2,-2],Small:['Pequeno',1,-1],Medium:['Médio',0,0],Large:['Grande',-1,1],Huge:['Enorme',-2,2],Gargantuan:['Imenso',-4,4],Colossal:['Colossal',-8,8]};
@@ -59,7 +60,7 @@ export function telaPet(c,R,U){const {grava,num,campo,sel,sec,escolher}=U;c.pets
  if(!p)return[h('div.vazio.grande',null,h('p',null,'Companheiro animal, familiar, montaria ou qualquer criatura que ande com o personagem. Comece por uma do livro ou preencha tudo à mão.'),h('button.bt.forte',{onclick:novo},ic('mais'),'Adicionar criatura'))];
  const nome=p.nome||p.esp||'Sem nome';
  const topo=h('div.chips',null,c.pets.length>1?c.pets.map(x=>h('button.chip',{'aria-pressed':String(x===p),onclick:()=>{E.id=x.id;E.ed=false;grava()}},x.nome||x.esp||'Sem nome')):null);
- const cab=h('div.pet-cab',null,h('div.item-t',null,h('h2',null,nome),h('small',null,[TIPOS.find(t=>t[0]===p.tipo)?.[1],p.nome&&p.esp,(TAMP[p.tam]||TAMP.Medium)[0],p.dv+' DV',p.nv?'nível efetivo '+p.nv:''].filter(Boolean).join(' · '))),h('button.bt',{class:E.ed?'forte':'',onclick:()=>{E.ed=!E.ed;grava()}},E.ed?'Pronto':'Editar'));
+ const cab=h('div.pet-cab',null,h('button.ret.menor',{'aria-label':p.img?'Ver ou trocar a ilustração':'Adicionar ilustração',onclick:()=>trocarImagem(p,nome,grava)},p.img?retrato(p):h('span',null,ic('mais'),'Imagem')),h('div.item-t',null,h('h2',null,nome),h('small',null,[TIPOS.find(t=>t[0]===p.tipo)?.[1],p.nome&&p.esp,(TAMP[p.tam]||TAMP.Medium)[0],p.dv+' DV',p.nv?'nível efetivo '+p.nv:''].filter(Boolean).join(' · '))),h('button.bt',{class:E.ed?'forte':'',onclick:()=>{E.ed=!E.ed;grava()}},E.ed?'Pronto':'Editar'));
  const rod=h('div.linha.solta',null,h('button.bt',{onclick:novo},ic('mais'),'Outra criatura'),p.k?h('button.bt',{onclick:()=>abrirPagina(p.k)},'Ler no livro'):null,E.ed?h('button.bt.perigo',{onclick:()=>confirmar('Remover criatura',`Remover “${nome}” desta ficha? Isso não pode ser desfeito.`,'Remover',()=>{c.pets.splice(c.pets.indexOf(p),1);E.id=null;E.ed=false;grava()})},'Remover'):null);
  return E.ed?[topo,cab,...editar(),rod]:[topo,cab,...jogar(),rod];
 

@@ -1,0 +1,13 @@
+// Ilustração do personagem e do pet. A imagem é reduzida no aparelho e guardada dentro da própria ficha (img, imgy).
+import {h,fechar,folha,confirmar,aviso} from './core.js';
+const LIMITE=110000,LIMITE_PET=45000;// caracteres; ficha com pets precisa caber em 256 KB (artefato) e 1 MB (Firebase)
+const ok=s=>typeof s==='string'&&/^data:image\/(jpeg|webp|png);base64,/.test(s);
+export const retrato=(o,cl)=>{const i=h('img',{class:cl,alt:'',src:ok(o.img)?o.img:'data:,'});i.style.objectPosition='50% '+(o.imgy??15)+'%';return i};
+export async function reduzir(arq,max=LIMITE){const u=URL.createObjectURL(arq);try{const i=new Image();await new Promise((a,b)=>{i.onload=a;i.onerror=()=>b(Error('formato'));i.src=u});if(!i.naturalWidth)throw Error('formato');
+  for(let lado=800;lado>=240;lado=Math.round(lado*.8)){const e=Math.min(1,lado/Math.max(i.naturalWidth,i.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.naturalWidth*e));c.height=Math.max(1,Math.round(i.naturalHeight*e));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(i,0,0,c.width,c.height);
+   for(const q of[.85,.75,.65]){const d=c.toDataURL('image/jpeg',q);if(d.length<=max)return d}}throw Error('grande')}finally{URL.revokeObjectURL(u)}}
+export function trocarImagem(o,nome,grava){const arq=h('input',{type:'file',id:'img-arq',accept:'image/*',hidden:true,onchange:async e=>{const f=e.target.files[0];if(!f)return;aviso('Preparando a imagem…');try{const d=await reduzir(f,o.abil&&'tipo'in o?LIMITE_PET:LIMITE);o.img=d;delete o.imgy;fechar();grava();document.querySelector('#aviso').className='';trocarImagem(o,nome,grava)}catch(x){console.error(x);aviso('Não consegui abrir essa imagem. Tente uma em JPG ou PNG.')}}});
+ const escolhe=h('button.bt.forte',{onclick:()=>arq.click()},o.img?'Trocar imagem':'Escolher imagem');
+ if(!o.img)return folha('Ilustração',h('p.nota',null,'Escolha uma imagem do aparelho. Ela é reduzida e guardada junto com a ficha.'),arq,escolhe);
+ const corte=retrato(o,'img-corte');const r=h('input',{type:'range',id:'img-y',min:0,max:100,value:o.imgy??15,oninput:e=>{corte.style.objectPosition='50% '+e.target.value+'%'},onchange:e=>{o.imgy=+e.target.value;grava()}});
+ folha(nome,arq,h('img.img-ver',{src:ok(o.img)?o.img:'data:,',alt:'Ilustração de '+nome}),h('div.img-linha',null,corte,h('label.campo',{for:'img-y'},h('span',null,'Enquadramento do retrato'),r)),h('div.linha.fim',null,h('button.bt.perigo',{onclick:()=>{fechar();confirmar('Remover ilustração','A imagem sai desta ficha. O arquivo original no seu aparelho não muda.','Remover',()=>{delete o.img;delete o.imgy;grava()})}},'Remover'),escolhe))}
